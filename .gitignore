@@ -11,3 +11,8 @@ captures/
 *.aab
 *.keystore
 *.jks
+
+# 회사 DRM이 Office 문서를 자동 암호화하므로 문서 파일은 저장소에 올리지 않는다
+*.pptx
+*.docx
+*.xlsx

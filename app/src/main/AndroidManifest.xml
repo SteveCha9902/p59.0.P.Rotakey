@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  보안 원칙:
+  - INTERNET 권한 없음(네트워크 사용 안 함). 데이터는 이 기기 밖으로 나가지 않는다.
+  - 접근성 서비스 / SYSTEM_ALERT_WINDOW 사용 안 함.
+  - allowBackup=false + dataExtractionRules: 클라우드 백업 전체 제외, 기기 간 이전은 금고 파일만 허용.
+    (Keystore 키는 이전되지 않으므로 새 폰에서는 마스터 비밀번호로만 열린다.)
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <application
+        android:name=".RotakeyApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Rotakey"
+        tools:targetApi="36">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

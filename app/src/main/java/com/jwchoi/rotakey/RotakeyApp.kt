@@ -32,7 +32,19 @@ class RotakeyApp : Application() {
         // 금고 파일: 앱 내부 저장소(다른 앱 접근 불가). 기기 간 이전 규칙에 이 파일명만 포함되어 있다.
         session = VaultSession(VaultStore(File(filesDir, VAULT_FILE)), VaultCrypto(Argon2KtKdf()))
         ProcessLifecycleOwner.get().lifecycle.addObserver(AutoLock())
+        // 자동 백업 폴더가 지정되어 있으면 주 1회 작업이 예약되어 있는지 확인
+        com.jwchoi.rotakey.backup.AutoBackup.ensureScheduled(this)
     }
+
+    /**
+     * 파일 선택기 등 시스템 화면으로 잠깐 나갈 때 호출.
+     * 자동 잠금이 "즉시"여도 바로 잠기지 않게 최소 2분 유예한다(돌아오면 원래 규칙으로 복귀).
+     */
+    fun expectExternalActivity() {
+        externalActivityPending = true
+    }
+
+    private var externalActivityPending = false
 
     /**
      * 자동 잠금: 앱이 백그라운드로 간 뒤 유예 시간(즉시/60초/5분)이 지나면 잠그고 DEK를 지운다.
@@ -46,7 +58,8 @@ class RotakeyApp : Application() {
         override fun onStop(owner: LifecycleOwner) {
             if (session.state.value != LockState.UNLOCKED) return
             backgroundAt = SystemClock.elapsedRealtime()
-            val grace = graceSeconds()
+            var grace = graceSeconds()
+            if (externalActivityPending) grace = maxOf(grace, EXTERNAL_GRACE_SECONDS)
             if (grace <= 0) session.lock() else handler.postDelayed(lockRunnable, grace * 1000L)
         }
 
@@ -54,9 +67,12 @@ class RotakeyApp : Application() {
             handler.removeCallbacks(lockRunnable)
             if (backgroundAt != 0L && session.state.value == LockState.UNLOCKED) {
                 val elapsed = SystemClock.elapsedRealtime() - backgroundAt
-                if (elapsed >= graceSeconds() * 1000L) session.lock()
+                var grace = graceSeconds()
+                if (externalActivityPending) grace = maxOf(grace, EXTERNAL_GRACE_SECONDS)
+                if (elapsed >= grace * 1000L) session.lock()
             }
             backgroundAt = 0L
+            externalActivityPending = false
         }
 
         private fun graceSeconds(): Int = session.data.value?.settings?.autoLockGraceSeconds ?: 0
@@ -64,5 +80,6 @@ class RotakeyApp : Application() {
 
     companion object {
         const val VAULT_FILE = "vault.myvt"
+        const val EXTERNAL_GRACE_SECONDS = 120
     }
 }

@@ -3,6 +3,7 @@ package com.jwchoi.rotakey.vault
 import com.jwchoi.rotakey.crypto.VaultOpenException
 import com.jwchoi.rotakey.model.VaultData
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,8 @@ class VaultSession(
     private val saveMutex = Mutex()
 
     private var dek: ByteArray? = null
+    /** 마지막 저장 작업(백업·비밀번호 변경 전에 끝날 때까지 기다린다) */
+    private var lastSave: Job? = null
     private var file: VaultFile? = null
 
     private val _state = MutableStateFlow(if (store.exists()) LockState.LOCKED else LockState.NO_VAULT)
@@ -113,7 +116,7 @@ class VaultSession(
         _data.value = next
         // 직후 잠금이 걸려도 변경이 유실되지 않도록 DEK 사본을 넘기고, 저장 후 사본을 지운다.
         val k = dek?.copyOf() ?: return
-        scope.launch { persist(next, k) }
+        lastSave = scope.launch { persist(next, k) }
     }
 
     private suspend fun persist(d: VaultData, k: ByteArray) = saveMutex.withLock {
@@ -126,6 +129,83 @@ class VaultSession(
         } finally {
             plain.fill(0)
             k.fill(0)
+        }
+    }
+
+    /** 진행 중인 저장이 디스크에 기록될 때까지 대기 */
+    suspend fun flush() {
+        lastSave?.join()
+    }
+
+    /** 마스터 비밀번호 재확인(백업 내보내기 등). 성공 여부만 알려 준다. */
+    suspend fun verifyMaster(password: CharArray): Boolean = withContext(Dispatchers.Default) {
+        try {
+            val f = VaultFile.parse(store.read())
+            crypto.unlockWithPassword(f, password).fill(0)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 현재 금고를 백업 형식(열쇠B 제외)으로. 최신 변경까지 저장된 뒤의 내용이다. */
+    suspend fun backupBytes(): ByteArray {
+        flush()
+        return withContext(Dispatchers.IO) {
+            saveMutex.withLock { crypto.toBackup(VaultFile.parse(store.read())).toBytes() }
+        }
+    }
+
+    /**
+     * 마스터 비밀번호 변경: 현재 비밀번호 확인 → DEK는 그대로 두고 열쇠A만 새로 만든다.
+     * 열쇠B(지문)는 같은 DEK를 감싸고 있으므로 그대로 유효하다.
+     */
+    suspend fun changeMaster(current: CharArray, newPassword: CharArray): Boolean {
+        flush()
+        return withContext(Dispatchers.Default) {
+            saveMutex.withLock {
+                try {
+                    val f = VaultFile.parse(store.read())
+                    val k = crypto.unlockWithPassword(f, current)
+                    try {
+                        val nf = crypto.changePassword(f, k, newPassword)
+                        store.write(nf.toBytes())
+                        file = nf
+                    } finally {
+                        k.fill(0)
+                    }
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+        }
+    }
+
+    data class ImportSummary(val entryCount: Int, val lastModified: Long)
+
+    /**
+     * 백업 파일 가져오기(최초 실행 화면). 마스터 비밀번호로 열쇠A를 풀고 데이터 무결성(GCM)까지 검증한 뒤
+     * 이 기기의 금고로 저장한다. 실패 원인은 구분하지 않는다(null).
+     */
+    suspend fun importBackup(bytes: ByteArray, password: CharArray): ImportSummary? = withContext(Dispatchers.Default) {
+        try {
+            val f = crypto.toBackup(VaultFile.parse(bytes)) // 혹시 열쇠B가 있어도 다른 기기 것이므로 제거
+            val k = crypto.unlockWithPassword(f, password)
+            val plain = crypto.decrypt(f, k)
+            val d = try {
+                json.decodeFromString(VaultData.serializer(), String(plain, Charsets.UTF_8))
+            } finally {
+                plain.fill(0)
+            }
+            saveMutex.withLock { store.write(f.toBytes()) }
+            file = f
+            dek = k
+            _data.value = d
+            _state.value = LockState.UNLOCKED
+            ImportSummary(d.entries.size, d.entries.maxOfOrNull { it.updatedAt } ?: 0L)
+        } catch (e: Exception) {
+            null
         }
     }
 

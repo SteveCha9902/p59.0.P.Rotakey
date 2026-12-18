@@ -53,16 +53,21 @@ import com.jwchoi.rotakey.security.KeystoreManager
 import kotlinx.coroutines.launch
 
 @Composable
-fun OnboardingFlow(deps: AppDeps, onCreated: () -> Unit) {
+fun OnboardingFlow(
+    deps: AppDeps,
+    onCreated: () -> Unit,
+    onImported: (com.jwchoi.rotakey.vault.VaultSession.ImportSummary) -> Unit,
+) {
     var step by remember { mutableStateOf(0) }
     when (step) {
-        0 -> WelcomeScreen(onNew = { step = 1 })
-        else -> SetupMasterScreen(deps, onBack = { step = 0 }, onCreated = onCreated)
+        0 -> WelcomeScreen(onNew = { step = 1 }, onImport = { step = 2 })
+        1 -> SetupMasterScreen(deps, onBack = { step = 0 }, onCreated = onCreated)
+        else -> ImportScreen(deps, onBack = { step = 0 }, onImported = onImported)
     }
 }
 
 @Composable
-private fun WelcomeScreen(onNew: () -> Unit) {
+private fun WelcomeScreen(onNew: () -> Unit, onImport: () -> Unit) {
     Column(
         Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -79,10 +84,10 @@ private fun WelcomeScreen(onNew: () -> Unit) {
         Spacer(Modifier.height(40.dp))
         Button(onClick = onNew, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("새로 시작") }
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+        OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Text("기존 데이터 가져오기")
         }
-        Text("가져오기는 다음 업데이트(2단계)에서 제공됩니다.", style = MaterialTheme.typography.bodySmall)
+        Text("예전 폰의 백업(이전용) 파일이 있으면 가져오기를 누르세요.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

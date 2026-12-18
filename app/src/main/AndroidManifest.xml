@@ -10,6 +10,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- 자동 백업 실패 알림용(알림에는 비밀번호·아이디를 넣지 않는다) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- WorkManager가 자동으로 넣는 네트워크 상태 조회 권한 제거: 네트워크 조건 작업을 쓰지 않는다. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application
         android:name=".RotakeyApp"

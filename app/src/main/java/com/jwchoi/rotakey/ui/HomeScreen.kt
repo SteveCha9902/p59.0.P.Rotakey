@@ -144,6 +144,7 @@ fun HomeScreen(deps: AppDeps) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (d.entries.isNotEmpty()) item { BackupBanner(deps) }
                 item { SecurityCard(summary.total, summary.weak, summary.reused, summary.overdue, summary.stalePending) }
                 if (d.entries.isEmpty()) {
                     item {
@@ -157,6 +158,34 @@ fun HomeScreen(deps: AppDeps) {
                 }
                 items(list, key = { it.id }) { e -> EntryCard(deps, e, d.settings.clipboardClearSeconds) }
             }
+        }
+    }
+}
+
+/** 백업 권장 배너: 마지막 백업 후 30일 경과 또는 자동 백업 실패 시에만 표시 */
+@Composable
+private fun BackupBanner(deps: AppDeps) {
+    val failed = remember { deps.prefs.backupFailed }
+    val overdue = remember { deps.prefs.isBackupOverdue() }
+    val never = remember { deps.prefs.lastBackupAt == 0L }
+    if (!failed && !overdue) return
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = Modifier.fillMaxWidth().clickable { deps.navigate(Screen.Backup) },
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                when {
+                    failed -> "자동 백업이 실패했습니다"
+                    never -> "아직 백업이 없습니다"
+                    else -> "백업한 지 30일이 넘었습니다"
+                },
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                if (failed) "눌러서 백업 폴더를 다시 지정하세요." else "폰을 잃어버려도 복원할 수 있게, 눌러서 백업하세요.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

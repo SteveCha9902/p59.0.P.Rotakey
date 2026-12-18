@@ -13,8 +13,8 @@ android {
         applicationId = "com.jwchoi.rotakey"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-stage1"
+        versionCode = 2
+        versionName = "0.2.0-stage2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -68,6 +68,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.9.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.1")
     implementation("androidx.biometric:biometric:1.1.0")
+    // 2단계: 주 1회 자동 백업(기기 안에서만 실행, 네트워크 미사용) / SAF 폴더 쓰기
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.documentfile:documentfile:1.0.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

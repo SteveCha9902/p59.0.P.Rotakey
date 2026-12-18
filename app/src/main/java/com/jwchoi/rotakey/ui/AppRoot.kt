@@ -29,6 +29,8 @@ sealed interface Screen {
     data object Generator : Screen
     data object Settings : Screen
     data object Rules : Screen
+    data object Backup : Screen
+    data object ChangeMaster : Screen
 }
 
 /** 화면들이 공유하는 의존성 묶음 */
@@ -51,6 +53,7 @@ fun AppRoot(app: RotakeyApp, activity: FragmentActivity) {
     val scope = rememberCoroutineScope()
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     var enrollRequested by remember { mutableStateOf(false) }
+    var importSummary by remember { mutableStateOf<com.jwchoi.rotakey.vault.VaultSession.ImportSummary?>(null) }
 
     val deps = remember {
         AppDeps(
@@ -76,7 +79,11 @@ fun AppRoot(app: RotakeyApp, activity: FragmentActivity) {
     }
 
     when (state) {
-        LockState.NO_VAULT -> OnboardingFlow(deps, onCreated = { enrollRequested = true })
+        LockState.NO_VAULT -> OnboardingFlow(
+            deps,
+            onCreated = { enrollRequested = true },
+            onImported = { importSummary = it; enrollRequested = true },
+        )
         LockState.LOCKED -> UnlockScreen(deps, onMasterUnlocked = { enrollRequested = true })
         LockState.UNLOCKED -> {
             BackHandler(enabled = stack.size > 1) { deps.back() }
@@ -90,7 +97,10 @@ fun AppRoot(app: RotakeyApp, activity: FragmentActivity) {
                 Screen.Generator -> StandaloneGeneratorScreen(deps)
                 Screen.Settings -> SettingsScreen(deps)
                 Screen.Rules -> RulesScreen(deps)
+                Screen.Backup -> BackupScreen(deps)
+                Screen.ChangeMaster -> ChangeMasterScreen(deps)
             }
+            importSummary?.let { ImportDoneDialog(it) { importSummary = null } }
         }
     }
 }

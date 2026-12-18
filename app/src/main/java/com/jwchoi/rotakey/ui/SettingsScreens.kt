@@ -72,6 +72,10 @@ fun SettingsScreen(deps: AppDeps) {
             }
             Button(onClick = { deps.session.lock() }) { Text("지금 잠그기") }
 
+            HorizontalDivider(); Section("백업과 마스터 비밀번호")
+            OutlinedButton(onClick = { deps.navigate(Screen.Backup) }, Modifier.fillMaxWidth()) { Text("백업과 새 폰 이전") }
+            OutlinedButton(onClick = { deps.navigate(Screen.ChangeMaster) }, Modifier.fillMaxWidth()) { Text("마스터 비밀번호 변경") }
+
             HorizontalDivider(); Section("비밀번호 만들기")
             OutlinedButton(onClick = { deps.navigate(Screen.Rules) }, Modifier.fillMaxWidth()) { Text("비밀번호 규칙 관리 (사이트별 조건)") }
             OutlinedTextField(
@@ -112,7 +116,7 @@ fun SettingsScreen(deps: AppDeps) {
             }
 
             HorizontalDivider(); Section("정보")
-            Text("Rotakey 0.1.0 (1단계)\n데이터는 이 휴대폰 안에만 암호화되어 저장됩니다. 인터넷을 사용하지 않습니다.",
+            Text("Rotakey 0.2.0 (2단계)\n데이터는 이 휴대폰 안에만 암호화되어 저장됩니다. 인터넷을 사용하지 않습니다.",
                 style = MaterialTheme.typography.bodySmall)
             Text("기억형 단어 목록: EFF Short Wordlist (Electronic Frontier Foundation, CC BY 3.0)",
                 style = MaterialTheme.typography.bodySmall)

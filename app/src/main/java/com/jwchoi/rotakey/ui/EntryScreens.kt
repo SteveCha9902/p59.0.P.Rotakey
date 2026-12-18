@@ -53,6 +53,7 @@ import com.jwchoi.rotakey.model.Entry
 import com.jwchoi.rotakey.model.EntryOps
 import com.jwchoi.rotakey.model.VaultOps
 import com.jwchoi.rotakey.generator.RuleChecker
+import com.jwchoi.rotakey.autofill.AutoCategorizer
 import kotlinx.coroutines.delay
 
 // ───────────────────────────── 항목 보기 ─────────────────────────────
@@ -203,6 +204,8 @@ fun EntryEditScreen(deps: AppDeps, id: String?) {
     var ruleId by remember { mutableStateOf(original?.ruleId ?: d.rules.first().id) }
     var interval by remember { mutableStateOf(original?.changeIntervalDays ?: VaultOps.defaultIntervalFor(d, category)) }
     var intervalTouched by remember { mutableStateOf(!isNew) }
+    // 새 항목: 사용자가 분류를 직접 고르기 전까지는 사이트 주소로 자동 분류
+    var categoryTouched by remember { mutableStateOf(!isNew) }
     // 새 항목: 비밀번호를 미리 자동 생성해 둔다(사용자가 고민할 필요 없음)
     var password by remember {
         mutableStateOf(
@@ -227,7 +230,13 @@ fun EntryEditScreen(deps: AppDeps, id: String?) {
         )
         e = if (isNew) e.copy(password = password) else EntryOps.commitPassword(e, password, now)
         deps.session.update { cur ->
-            if (isNew) cur.copy(entries = cur.entries + e) else VaultOps.replaceEntry(cur, e)
+            var next = if (isNew) cur.copy(entries = cur.entries + e) else VaultOps.replaceEntry(cur, e)
+            // 사용자가 분류를 직접 고쳤으면 그 사이트/앱의 자동 분류 규칙으로 기억(이후 자동 적용)
+            val key = AutoCategorizer.keyFor(e.url, e.packageName)
+            if (categoryTouched && key.isNotEmpty() && (isNew || original?.category != e.category) &&
+                AutoCategorizer.categorize(cur, e.url, e.packageName) != e.category
+            ) next = AutoCategorizer.learn(next, key, e.category)
+            next
         }
         deps.back()
     }
@@ -257,11 +266,19 @@ fun EntryEditScreen(deps: AppDeps, id: String?) {
                 }) { Text("다시 만들기") }
                 OutlinedButton(onClick = { showGenerator = true }) { Text("생성기 열기") }
             }
-            OutlinedTextField(url, { url = it }, label = { Text("사이트 주소 (예: naver.com)") }, singleLine = true,
+            OutlinedTextField(url, { v ->
+                url = v
+                if (!categoryTouched) {
+                    val c = AutoCategorizer.categorize(d, v, packageName)
+                    category = c
+                    if (!intervalTouched) interval = VaultOps.defaultIntervalFor(d, c)
+                }
+            }, label = { Text("사이트 주소 (예: naver.com)") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth())
             ChoiceChips("분류", d.categories.map { it to it }, category) {
                 category = it
+                categoryTouched = true
                 // 새 항목은 분류별 기본 변경 주기를 자동 적용(사용자가 직접 바꾸기 전까지)
                 if (!intervalTouched) interval = VaultOps.defaultIntervalFor(d, it)
             }

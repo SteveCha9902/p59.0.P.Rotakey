@@ -43,6 +43,11 @@ class AppPrefs(context: Context) {
         return last == 0L || now - last >= 30L * 24 * 60 * 60 * 1000
     }
 
+    /** 홈의 "자동완성 켜기" 안내를 닫았는지 */
+    var autofillHintDismissed: Boolean
+        get() = sp.getBoolean("autofill_hint_dismissed", false)
+        set(v) = sp.edit().putBoolean("autofill_hint_dismissed", v).apply()
+
     fun isMasterRecheckDue(now: Long = System.currentTimeMillis()): Boolean {
         val last = lastMasterVerifiedAt
         return last == 0L || now - last >= masterRecheckDays * 24L * 60 * 60 * 1000 || now < last

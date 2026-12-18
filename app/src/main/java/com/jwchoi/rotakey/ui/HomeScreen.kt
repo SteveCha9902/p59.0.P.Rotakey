@@ -145,6 +145,7 @@ fun HomeScreen(deps: AppDeps) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (d.entries.isNotEmpty()) item { BackupBanner(deps) }
+                item { AutofillHint(deps) }
                 item { SecurityCard(summary.total, summary.weak, summary.reused, summary.overdue, summary.stalePending) }
                 if (d.entries.isEmpty()) {
                     item {
@@ -157,6 +158,23 @@ fun HomeScreen(deps: AppDeps) {
                     item { Text("찾는 항목이 없습니다.", Modifier.padding(24.dp)) }
                 }
                 items(list, key = { it.id }) { e -> EntryCard(deps, e, d.settings.clipboardClearSeconds) }
+            }
+        }
+    }
+}
+
+/** 자동완성이 꺼져 있으면 한 번 켜도록 안내(닫으면 다시 보이지 않음) */
+@Composable
+private fun AutofillHint(deps: AppDeps) {
+    var hidden by rememberSaveable { mutableStateOf(isAutofillEnabled(deps.activity) || deps.prefs.autofillHintDismissed) }
+    if (hidden) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("자동완성을 켜 보세요", fontWeight = FontWeight.Bold)
+            Text("로그인 칸에서 지문 한 번으로 입력되고, 새 비밀번호는 알아서 저장됩니다.", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { deps.app.expectExternalActivity(); openAutofillSettings(deps.activity) }) { Text("켜기") }
+                androidx.compose.material3.TextButton(onClick = { deps.prefs.autofillHintDismissed = true; hidden = true }) { Text("다음에") }
             }
         }
     }

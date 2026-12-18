@@ -72,6 +72,26 @@ fun SettingsScreen(deps: AppDeps) {
             }
             Button(onClick = { deps.session.lock() }) { Text("지금 잠그기") }
 
+            HorizontalDivider(); Section("자동완성")
+            val autofillOn = remember { isAutofillEnabled(deps.activity) }
+            Text(
+                if (autofillOn) "켜짐 — 다른 앱/웹의 로그인 칸에서 'Rotakey로 입력'을 누르면 지문 확인 후 입력됩니다."
+                else "꺼짐 — 켜면 로그인 칸에 자동으로 입력하고, 새로 가입하거나 바꾼 비밀번호를 저장해 줍니다.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(onClick = { deps.app.expectExternalActivity(); openAutofillSettings(deps.activity) }, Modifier.fillMaxWidth()) {
+                Text(if (autofillOn) "자동완성 서비스 설정 열기" else "자동완성 켜기 (Rotakey 선택)")
+            }
+            if (s.autoCategoryRules.isNotEmpty()) {
+                Text("자동 분류 규칙 (직접 고친 분류를 기억한 것)", style = MaterialTheme.typography.labelLarge)
+                s.autoCategoryRules.forEach { r ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${r.pattern} → ${r.category}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { set { it.copy(autoCategoryRules = it.autoCategoryRules - r) } }) { Text("삭제") }
+                    }
+                }
+            }
+
             HorizontalDivider(); Section("백업과 마스터 비밀번호")
             OutlinedButton(onClick = { deps.navigate(Screen.Backup) }, Modifier.fillMaxWidth()) { Text("백업과 새 폰 이전") }
             OutlinedButton(onClick = { deps.navigate(Screen.ChangeMaster) }, Modifier.fillMaxWidth()) { Text("마스터 비밀번호 변경") }
@@ -116,7 +136,7 @@ fun SettingsScreen(deps: AppDeps) {
             }
 
             HorizontalDivider(); Section("정보")
-            Text("Rotakey 0.2.0 (2단계)\n데이터는 이 휴대폰 안에만 암호화되어 저장됩니다. 인터넷을 사용하지 않습니다.",
+            Text("Rotakey 0.3.0 (3단계)\n데이터는 이 휴대폰 안에만 암호화되어 저장됩니다. 인터넷을 사용하지 않습니다.",
                 style = MaterialTheme.typography.bodySmall)
             Text("기억형 단어 목록: EFF Short Wordlist (Electronic Frontier Foundation, CC BY 3.0)",
                 style = MaterialTheme.typography.bodySmall)

@@ -125,3 +125,18 @@ fun formatDay(ms: Long): String =
     if (ms <= 0) "-" else SimpleDateFormat("yyyy-MM-dd", Locale.KOREA).format(Date(ms))
 
 fun newId(): String = java.util.UUID.randomUUID().toString()
+
+/** 이 폰의 자동완성 서비스가 Rotakey인지 */
+fun isAutofillEnabled(context: android.content.Context): Boolean =
+    runCatching {
+        context.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true
+    }.getOrDefault(false)
+
+/** 시스템의 "자동완성 서비스 선택" 화면 열기(Rotakey를 고르도록) */
+fun openAutofillSettings(context: android.content.Context) {
+    val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
+        .setData(android.net.Uri.parse("package:" + context.packageName))
+    runCatching { context.startActivity(intent) }.onFailure {
+        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS)) }
+    }
+}
